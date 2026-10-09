@@ -1,6 +1,30 @@
+{{- /*
+  Nested shortcodes (e.g. figure) are already rendered to HTML in .Inner.
+  Re-rendering it as Markdown would drop or mangle that HTML (raw HTML is
+  disabled in Goldmark), so it is swapped for placeholders before rendering
+  and put back afterwards.
+  */
+-}}
+{{- $inner := .InnerDeindent -}}
+{{- $blocks := slice -}}
+{{- range $tag := slice "details" "figure" "blockquote" "video" "iframe" "script" -}}
+  {{- range findRE (printf `(?s)<%s\b.*?</%s>` $tag $tag) $inner -}}
+    {{- $blocks = $blocks | append . -}}
+    {{- $inner = replace $inner . (printf "HUGODETAILSBLOCK%dX" (sub (len $blocks) 1)) 1 -}}
+  {{- end -}}
+{{- end -}}
+{{- $content := $inner | $.Page.RenderString (dict "display" "block") | string -}}
+{{- if $blocks -}}
+  {{- range $i := seq (sub (len $blocks) 1) -1 0 -}}
+    {{- $ph := printf "HUGODETAILSBLOCK%dX" $i -}}
+    {{- $html := index $blocks $i -}}
+    {{- $content = replace $content (printf "<p>%s</p>" $ph) $html -}}
+    {{- $content = replace $content $ph $html -}}
+  {{- end -}}
+{{- end -}}
 <details {{ if or (.Get "open") (in .Params "open") }}open{{ end }}>
   <summary>{{ cond .IsNamedParams (.Get "title") (.Get 0) }}</summary>
   <div class="markdown-inner">
-    {{ .Inner | markdownify }}
+    {{ $content | safeHTML }}
   </div>
 </details>
