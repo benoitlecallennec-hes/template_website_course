@@ -5,7 +5,7 @@
   </h1>
   {{ partial "docs/post-meta" . }}
   <p>
-    {{- .Content -}}
+    {{- partial "docs/content" . -}}
   </p>
 </article>
 {{ end }}

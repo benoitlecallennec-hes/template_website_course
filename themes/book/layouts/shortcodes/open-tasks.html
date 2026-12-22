@@ -1,0 +1,111 @@
+{{- /*
+  Lists every open Markdown task ("- [ ] ...") found in the site's pages.
+  Built at Hugo build time from each page's raw Markdown, so the list is
+  refreshed on every build (CI rebuilds on every push to main).
+
+  Tasks are grouped by page, then by the nearest preceding heading, and link
+  back to that heading. Leading owner initials ("ABC: ...", "ABC & XYZ: ...")
+  are counted in a summary.
+
+  Usage: {{< open-tasks >}}
+*/ -}}
+{{- $self := .Page -}}
+{{- $taskRe := `^(\s*)[-*+]\s+\[ \]\s+(.*)$` -}}
+{{- $headRe := `^(#{1,6})\s+(.*?)\s*#*\s*$` -}}
+{{- $ownerRe := `^[*_]*([A-Z]{2,4}(?:\s*(?:&|,|/|et)\s*[A-Z]{2,4})*)[*_]*\s*:` -}}
+
+{{- $results := slice -}}
+{{- $owners := dict -}}
+{{- $total := 0 -}}
+
+{{- range sort (where site.Pages "File" "!=" nil) "File.Path" -}}
+  {{- if and (ne .File.Path $self.File.Path) (eq .File.Ext "md") -}}
+    {{- $page := . -}}
+    {{- $tasks := slice -}}
+    {{- $inCode := false -}}
+    {{- $heading := "" -}}
+    {{- $anchor := "" -}}
+    {{- $seen := dict -}}
+    {{- $stack := slice -}}
+    {{- range split .RawContent "\n" -}}
+      {{- $line := strings.TrimRight "\r" . -}}
+      {{- $trim := strings.TrimSpace $line -}}
+      {{- if or (hasPrefix $trim "```") (hasPrefix $trim "~~~") -}}
+        {{- $inCode = not $inCode -}}
+      {{- else if not $inCode -}}
+        {{- $h := findRESubmatch $headRe $line 1 -}}
+        {{- $t := findRESubmatch $taskRe $line 1 -}}
+        {{- if $h -}}
+          {{- $heading = index (index $h 0) 2 -}}
+          {{- /* Mirror goldmark's GitHub-style IDs, including "-1", "-2" suffixes for duplicates. */ -}}
+          {{- $base := $heading | $page.RenderString | plainify | htmlUnescape | anchorize -}}
+          {{- $n := index $seen $base | default 0 -}}
+          {{- $anchor = cond (gt $n 0) (printf "%s-%d" $base $n) $base -}}
+          {{- $seen = merge $seen (dict $base (add $n 1)) -}}
+          {{- $stack = slice -}}
+        {{- else if $t -}}
+          {{- $indent := len (replace (index (index $t 0) 1) "\t" "    ") -}}
+          {{- $text := index (index $t 0) 2 -}}
+          {{- /* Nesting depth among tasks only, relative to the enclosing heading. */ -}}
+          {{- $kept := slice -}}
+          {{- range $stack -}}{{- if lt . $indent -}}{{- $kept = $kept | append . -}}{{- end -}}{{- end -}}
+          {{- $depth := len $kept -}}
+          {{- $stack = $kept | append $indent -}}
+          {{- $who := slice -}}
+          {{- with findRESubmatch $ownerRe $text 1 -}}
+            {{- range split (replaceRE `\s*(?:&|,|/|\bet\b)\s*` "|" (index (index . 0) 1)) "|" -}}
+              {{- with strings.TrimSpace . -}}{{- $who = $who | append . -}}{{- end -}}
+            {{- end -}}
+          {{- end -}}
+          {{- range $who -}}
+            {{- $owners = merge $owners (dict . (add (index $owners . | default 0) 1)) -}}
+          {{- end -}}
+          {{- $tasks = $tasks | append (dict "heading" $heading "anchor" $anchor "depth" $depth "text" $text) -}}
+        {{- end -}}
+      {{- end -}}
+    {{- end -}}
+    {{- if $tasks -}}
+      {{- $total = add $total (len $tasks) -}}
+      {{- $results = $results | append (dict "page" $page "tasks" $tasks) -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+
+<style>
+  .open-tasks-summary span { display: inline-block; margin: 0 .75em .25em 0; }
+  .open-tasks ul { list-style: none; padding-left: 0; margin: .25em 0 .75em; }
+  .open-tasks li { margin: .15em 0; }
+  .open-tasks li::before { content: "☐"; margin-right: .5em; }
+  .open-tasks li p { display: inline; margin: 0; }
+  .open-tasks .ot-heading { font-weight: 600; margin-top: .75em; }
+  .open-tasks .ot-path { font-size: .8em; opacity: .7; }
+</style>
+
+<p class="open-tasks-summary">
+  <strong>{{ $total }}</strong> tâche(s) ouverte(s) dans <strong>{{ len $results }}</strong> page(s).
+  {{- with $owners }}<br>
+    {{- range $name, $count := . }}<span><strong>{{ $name }}</strong>&nbsp;: {{ $count }}</span>{{ end -}}
+  {{- end }}
+</p>
+
+<div class="open-tasks">
+{{- range $results }}
+  {{- $page := .page }}
+  {{- $path := replace $page.File.Path "\\" "/" }}
+  <h2 id="{{ $path | anchorize }}"><a href="{{ $page.RelPermalink }}">{{ $page.Title }}</a></h2>
+  <div class="ot-path">{{ $path }}</div>
+  {{- $last := "<none>" }}
+  {{- range .tasks }}
+    {{- if ne .heading $last }}
+      {{- if ne $last "<none>" }}</ul>{{ end }}
+      {{- if .heading }}
+  <div class="ot-heading"><a href="{{ $page.RelPermalink }}#{{ .anchor }}">{{ $page.RenderString .heading }}</a></div>
+      {{- end }}
+      {{- $last = .heading }}
+  <ul>
+    {{- end }}
+    <li style="margin-left: {{ mul .depth 1.5 }}em">{{ $page.RenderString .text }}</li>
+  {{- end }}
+  </ul>
+{{- end }}
+</div>
