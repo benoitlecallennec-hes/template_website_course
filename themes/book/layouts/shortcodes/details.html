@@ -3,8 +3,7 @@
   Re-rendering it as Markdown would drop or mangle that HTML (raw HTML is
   disabled in Goldmark), so it is swapped for placeholders before rendering
   and put back afterwards.
-  */
--}}
+*/ -}}
 {{- $inner := .InnerDeindent -}}
 {{- $blocks := slice -}}
 {{- range $tag := slice "details" "figure" "blockquote" "video" "iframe" "script" -}}
