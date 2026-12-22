@@ -45,24 +45,22 @@
   -}}
 {{- else -}}
 
-{{- $deckID := replace .Page.File.Path "\\" "/" -}}
-{{- $chapterID := replace $src.File.Path "\\" "/" -}}
-
-{{- $flagKey := printf "RENDERING_SLIDES::%s" $deckID -}}
-{{- $bufKey  := printf "REVEAL_SLIDES::%s" $deckID -}}
-{{- $mapKey  := printf "CHAPTER2DECK::%s" $chapterID -}}
-
-{{- hugo.Store.Set $mapKey $deckID -}}
-{{- hugo.Store.Set $flagKey true -}}
-{{- hugo.Store.Set $bufKey (slice) -}}
-
-{{- $noop := $src.RenderString (dict "display" "block" "renderShortcodes" true) $src.RawContent -}}
-
-{{- $collected := hugo.Store.Get $bufKey | default (slice) -}}
-
-{{- hugo.Store.Delete $mapKey -}}
-{{- hugo.Store.Delete $flagKey -}}
-{{- hugo.Store.Delete $bufKey -}}
+{{- /*
+  Read the slides straight from the chapter's Markdown, in order, and render
+  them in the context of the deck page. Do not collect them through hugo.Store
+  or by rendering the chapter: Hugo renders pages in parallel, so the chapter
+  itself could write to the same store and slides were lost or reordered.
+*/ -}}
+{{- $collected := slice -}}
+{{- $slideRe := `(?s)\{\{[<%]\s*slide(\s[^>]*?)?\s*[>%]\}\}(.*?)\{\{[<%]\s*/\s*slide\s*[>%]\}\}` -}}
+{{- range findRESubmatch $slideRe $src.RawContent -}}
+  {{- $attr := "" -}}
+  {{- with findRESubmatch `class\s*=\s*["\x60]([^"\x60]*)["\x60]` (index . 1) 1 -}}
+    {{- $attr = printf ` class="%s"` (index (index . 0) 1) -}}
+  {{- end -}}
+  {{- $body := $.Page.RenderString (dict "display" "block" "renderShortcodes" true) (index . 2) -}}
+  {{- $collected = $collected | append (printf "<section%s>%s</section>" $attr $body) -}}
+{{- end -}}
 
 {{- if eq (len $collected) 0 -}}
   {{- errorf "extract_slides_from_chapter: 0 slides collected from %q (slides=%q)" $src.File.Path .Page.File.Path -}}
