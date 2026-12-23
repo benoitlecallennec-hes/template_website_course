@@ -1,0 +1,9 @@
+{{- /*
+  Page content, with cancelled tasks ("- [-] ...") displayed as such.
+  Goldmark only knows "[ ]" and "[x]", and Hugo has no render hook for list
+  items, so the rendered HTML is rewritten at build time. Nested lists keep
+  their normal style. Usage: {{ partial "docs/content" . }}
+*/ -}}
+{{- $re := `(?s)<li>(\s*<p>)?\[-\]\s+(.*?)(\s*(?:</p>|</li>|<(?:ul|ol|p|div|figure|pre|table|blockquote)[\s>]))` -}}
+{{- $new := `<li class="task-cancelled">$1<span class="task-cancelled-box" role="img" aria-label="Annulée" title="Annulée"></span> <span class="task-cancelled-text">$2</span>$3` -}}
+{{- .Content | replaceRE $re $new | safeHTML -}}
