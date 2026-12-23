@@ -121,19 +121,19 @@ figure {
   display: inline-block;
   position: relative;
   box-sizing: border-box;
-  width: 13px;
-  height: 13px;
-  border: 1px solid $gray-600;
-  border-radius: 2px;
-  vertical-align: -1px;
+  width: 0.8125rem;
+  height: 0.8125rem;
+  border: 0.0625rem solid $gray-600;
+  border-radius: 0.125rem;
+  vertical-align: -0.0625rem;
 
   &::after {
     content: "";
     position: absolute;
     top: 50%;
-    left: 2px;
-    right: 2px;
-    border-top: 2px solid $gray-600;
+    left: 0.125rem;
+    right: 0.125rem;
+    border-top: 0.125rem solid $gray-600;
     transform: translateY(-50%);
   }
 }
