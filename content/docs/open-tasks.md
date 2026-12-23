@@ -3,6 +3,7 @@ title: "Open tasks"
 type: docs
 weight: 100
 bookToc: false
+draft: true
 ---
 
 # Open tasks

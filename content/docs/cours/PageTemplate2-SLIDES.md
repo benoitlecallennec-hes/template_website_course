@@ -1,6 +1,7 @@
 ---
 title: "Page Template 2 — Slides"
 layout: "slides"
+weight: 20
 draft: false
 ---
 
